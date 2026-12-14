@@ -353,6 +353,7 @@ function setupMap() {
       },
     });
   } catch (err) {
+    $('.map-ctrl').hidden = true; $('#view-switch').hidden = true;
     $('#map').innerHTML = `<p class="map-fail">De kaart kan op dit toestel niet in 3D worden getoond. Gebruik de lijst met standhouders.</p>`;
     view = null;
     return;

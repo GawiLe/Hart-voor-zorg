@@ -66,7 +66,6 @@ async function init() {
   $('#btn-menu').innerHTML = icon('list');
   $('#btn-menu').onclick = () => { if (sel) select(null); document.body.classList.toggle('show-props'); };
   $('#btn-undo').onclick = undo; $('#btn-redo').onclick = redo;
-  $('#btn-preview').onclick = () => window.open(`event.html?e=${encodeURIComponent(E.id)}&draft=1#kaart`, '_blank');
   document.addEventListener('keydown', onKey);
   await load(sel.value);
 }
@@ -80,6 +79,7 @@ async function load(id) {
   V = vd || await fetchJSON(`data/venues/${E.venue}.json`).catch(() => newVenue(E.venue));
   V.elements ||= [];
   hist = []; fut = []; sel = null; drawing = [];
+  $('#btn-preview').href = `event.html?e=${encodeURIComponent(E.id)}&draft=1#kaart`;
   P = new Plan(E, V);
   view.setPlan(P);
   view.setGrid(gridOn);
