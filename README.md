@@ -31,6 +31,27 @@ assets/                  Code en opmaak
 De locatie (`venues/veenendaal.json`) teken je één keer. Per festival verandert alleen wat er in
 `events/<id>.json` staat: workshops, standhouders en waar hun stands staan.
 
+## Plattegrondbouwer (2D, isometrisch en 3D)
+
+`bouwer.html` is de bouwer voor de plattegrond. Bezoekers zien het resultaat in de app als kaart in **2D**,
+**isometrisch**, **3D** of als **vlucht** (automatische flyover). Op de kaart kun je zoomen (knijpen, scrollen of
++/−), schuiven (één vinger of slepen) en draaien/kantelen (twee vingers, rechtermuisknop of de draaiknoppen).
+
+- **Gebouw** (geldt voor alle festivals op die locatie, `data/venues/<id>.json`): vloeren, muren, zalen, deuren,
+  blokken (balie, podium, trap, lift) en voorzieningen (toiletten, garderobe, ingang…). Een trap of lift kan naar
+  zalen op een andere verdieping leiden.
+- **Inrichting** (per festival, `layout` in `data/events/<id>.json`): stands, horeca, activiteiten, decor en
+  AI-elementen.
+- Kies een zaal om er een workshopzaal van te maken en direct workshops met begin- en eindtijd toe te voegen.
+- Kies een stand om een standhouder te koppelen en de tekst voor de pop-up in te vullen.
+- **AI-ontwerp**: beschrijf een element (bijv. ‘fotobooth met groot hart’) en Claude maakt er een 3D-model en een
+  icoon voor de 2D-kaart van. Hiervoor vul je je eigen Anthropic API-sleutel in; die blijft in je browser.
+- Leg een afbeelding van de bestaande plattegrond als onderlegger neer en teken hem over. Maten zijn in meters,
+  met uitlijnen op 25 cm.
+- Ongedaan maken/opnieuw, dupliceren (Ctrl+D), draaien (R) en verwijderen (Delete).
+- Alles wordt als concept in de browser bewaard. Publiceren: download de locatie en het festival en zet ze in
+  `data/venues/` en `data/events/`.
+
 ## Een nieuw festival invullen
 
 1. Open `beheer.html` en kies **+ Nieuw festival…** (de standindeling van het gekozen festival wordt als
@@ -40,8 +61,7 @@ De locatie (`venues/veenendaal.json`) teken je één keer. Per festival verander
    eventueel website, omschrijving en logo aan.
 4. **Programma**: klik in het raster op een vak en vul de workshop in. Met *Herhaal in volgende ronde*
    kopieer je een workshop die twee keer gegeven wordt.
-5. **Plattegrond**: sleep de stands naar hun plek, wijzig nummers en maten. Rechts staat welke
-   standhouders nog geen plek hebben.
+5. **Plattegrond**: open de plattegrondbouwer om stands, horeca en zalen te plaatsen.
 6. **Controle**: lijst met fouten en aandachtspunten (dubbele boekingen, ontbrekende stands, geen datum…).
 7. **Bekijk voorbeeld** toont het boekje zoals bezoekers het zien, met jouw concept.
 8. **Download JSON** en zet het bestand in `data/events/`. Voor een nieuw festival voeg je het ook toe
@@ -72,9 +92,8 @@ en op de tafels/schermen een QR-code naar het programma.
 | `rooms[]` | `id`, `name`, `location`; de plek op de kaart staat in de venue onder `rooms` |
 | `sessions[]` | `room`, `start`, `end`, `title`, `speaker`, `partner` (id van een standhouder) of `organisation`, `description`, `tags[]` |
 | `partners[]` | `id`, `name`, `stand` (nummer of letter), `main` (hoofdpartner), `website`, `description`, `logo` |
-| `stands[]` | Plek op de kaart: `label` (= standnummer), `kind` (`large`, `small`, `point`), `x`, `y`, `w`, `h`. Een nummer mag vaker voorkomen (bijv. Defensie met stand én plein). |
-| `activities[]` | `name`, `icon`, `text`, optioneel `x`/`y` op de kaart |
+| `layout[]` | Inrichting op de kaart, in meters: `type` (`stand`, `horeca`, `activity`, `decor`, `custom`), `x`, `y` (midden), `w`, `d`, `rot`. Stands hebben een `label` (= standnummer); een nummer mag vaker voorkomen. |
+| `activities[]` | `name`, `icon`, `text`; de plek op de kaart staat in `layout` (`type: activity`, `ref`) |
 | `tags[]` | Doelgroep-labels met kleur, bijv. de opleidingen bij NURSE. |
 
-Kaartcoördinaten zijn in dezelfde eenheden als de plattegrond uit het drukwerk (150 dpi), zodat een
-nieuwe indeling uit InDesign makkelijk over te nemen is.
+Kaartcoördinaten zijn in meters. `tools/migrate_v2.py` zette de oude kaart uit het drukwerk om naar dit model.

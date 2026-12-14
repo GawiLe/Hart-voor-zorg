@@ -3,6 +3,7 @@
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export const DRAFT_KEY = id => `hvz-draft:${id}`;
+export const VENUE_DRAFT_KEY = id => `hvz-venue-draft:${id}`;
 
 export async function fetchJSON(url) {
   const res = await fetch(url, { cache: 'no-cache' });
@@ -17,7 +18,11 @@ export async function loadEvent(id, { draft = false } = {}) {
     try { event = JSON.parse(localStorage.getItem(DRAFT_KEY(id))); } catch { event = null; }
   }
   if (!event) event = await fetchJSON(`data/events/${id}.json`);
-  const venue = await fetchJSON(`data/venues/${event.venue}.json`);
+  let venue = null;
+  if (draft) {
+    try { venue = JSON.parse(localStorage.getItem(VENUE_DRAFT_KEY(event.venue))); } catch { venue = null; }
+  }
+  if (!venue) venue = await fetchJSON(`data/venues/${event.venue}.json`);
   return { event, venue };
 }
 
@@ -38,7 +43,7 @@ export function slugify(s) {
     .replace(/[‘’']/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
-const PATHS = {
+export const PATHS = {
   workshop: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/><path d="M22 9v6"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   escape: '<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M8 4v16M12 4v16M16 4v16"/>',
@@ -72,6 +77,7 @@ const PATHS = {
   upload: '<path d="M12 20V9M7 14l5-5 5 5M5 4h14"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
   eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  rotate: '<path d="M20 12a8 8 0 11-2.4-5.7"/><path d="M20 4v5h-5"/>',
   warn: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>',
 };
 

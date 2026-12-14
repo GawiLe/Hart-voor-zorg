@@ -1,53 +1,446 @@
 {
-  "id": "veenendaal",
-  "name": "Veenendaal",
-  "viewBox": [270, 196, 580, 948],
-  "shapes": [
-    { "type": "rect", "x": 295, "y": 212, "w": 525, "h": 416, "class": "floor" },
-    { "type": "poly", "points": "295,628 752,628 752,676 610,676 610,855 620,855 620,926 495,926 495,900 295,900", "class": "floor" },
-    { "type": "poly", "points": "300,216 815,216 815,303 300,303", "class": "block" },
-    { "type": "poly", "points": "460,216 656,216 656,250 705,303 411,303 460,250", "class": "block-dark" },
-    { "type": "rect", "x": 472, "y": 305, "w": 176, "h": 46, "class": "area", "label": "Cateringplein" },
-    { "type": "rect", "x": 752, "y": 626, "w": 74, "h": 64, "class": "room", "label": "Balie" },
-    { "type": "rect", "x": 610, "y": 676, "w": 216, "h": 179, "class": "room" },
-    { "type": "rect", "x": 648, "y": 720, "w": 70, "h": 35, "class": "stairs" },
-    { "type": "rect", "x": 778, "y": 803, "w": 42, "h": 44, "class": "room", "label": "Lift" },
-    { "type": "rect", "x": 620, "y": 855, "w": 127, "h": 71, "class": "room" },
-    { "type": "rect", "x": 495, "y": 926, "w": 124, "h": 203, "class": "room", "label": "Constantijn", "sub": "Begane grond", "room": "constantijn" },
-    { "type": "rect", "x": 619, "y": 926, "w": 128, "h": 203, "class": "room", "label": "De Taverne", "sub": "Begane grond", "room": "de-taverne" },
-    { "type": "rect", "x": 747, "y": 855, "w": 79, "h": 274, "class": "parking", "label": "Parkeergarage", "vertical": true }
-  ],
-  "walls": [
-    "295,212 820,212 820,626",
-    "295,212 295,900 495,900 495,1129 826,1129 826,690"
-  ],
-  "pois": [
-    { "id": "ingang", "name": "Ingang", "icon": "door", "x": 818, "y": 735 },
-    { "id": "balie", "name": "Balie", "icon": "info", "x": 789, "y": 700, "hidden": true },
-    { "id": "garderobe", "name": "Garderobe", "icon": "coat", "x": 762, "y": 735 },
-    { "id": "koffie", "name": "Koffie & thee", "icon": "coffee", "x": 626, "y": 722 },
-    { "id": "trap", "name": "Trap naar Kleine zaal & Forum", "icon": "stairs", "x": 683, "y": 770, "label": "Kleine zaal en Forum" },
-    { "id": "wc", "name": "Toiletten (ook invalidentoilet)", "icon": "wc", "x": 683, "y": 890 },
-    { "id": "catering", "name": "Cateringplein", "icon": "food", "x": 560, "y": 362, "hidden": true }
-  ],
-  "rooms": {
-    "forum": { "poi": "trap", "note": "Neem de trap of lift naar de eerste verdieping." },
-    "kleine-zaal": { "poi": "trap", "note": "Neem de trap of lift naar de eerste verdieping." },
-    "constantijn": { "x": 557, "y": 932 },
-    "de-taverne": { "x": 612, "y": 912 }
+ "id": "veenendaal",
+ "name": "Veenendaal",
+ "version": 2,
+ "elements": [
+  {
+   "id": "vloer-hal",
+   "type": "floor",
+   "points": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     45.0,
+     0.0
+    ],
+    [
+     45.0,
+     35.66
+    ],
+    [
+     0.0,
+     35.66
+    ]
+   ],
+   "name": "Beursvloer"
   },
-  "walkable": [
-    [297, 305, 521, 318],
-    [297, 634, 452, 41],
-    [297, 634, 312, 265],
-    [497, 855, 122, 70],
-    [612, 678, 212, 176],
-    [395, 616, 22, 22], [526, 616, 22, 22], [569, 616, 22, 22], [700, 616, 22, 22],
-    [640, 668, 100, 16]
-  ],
-  "obstacles": [
-    [472, 305, 176, 46],
-    [648, 720, 70, 35],
-    [778, 803, 42, 44]
-  ]
+  {
+   "id": "vloer-gang",
+   "type": "floor",
+   "points": [
+    [
+     0.0,
+     35.66
+    ],
+    [
+     39.17,
+     35.66
+    ],
+    [
+     39.17,
+     39.77
+    ],
+    [
+     27.0,
+     39.77
+    ],
+    [
+     27.0,
+     55.11
+    ],
+    [
+     28.97,
+     55.11
+    ],
+    [
+     28.97,
+     61.2
+    ],
+    [
+     17.14,
+     61.2
+    ],
+    [
+     17.14,
+     58.97
+    ],
+    [
+     0.0,
+     58.97
+    ]
+   ]
+  },
+  {
+   "id": "tribune",
+   "type": "block",
+   "kind": "tribune",
+   "points": [
+    [
+     0.43,
+     0.34
+    ],
+    [
+     44.57,
+     0.34
+    ],
+    [
+     44.57,
+     7.8
+    ],
+    [
+     0.43,
+     7.8
+    ]
+   ],
+   "h": 0.5,
+   "name": "Tribune"
+  },
+  {
+   "id": "podium",
+   "type": "block",
+   "kind": "podium",
+   "points": [
+    [
+     14.14,
+     0.34
+    ],
+    [
+     30.94,
+     0.34
+    ],
+    [
+     30.94,
+     3.26
+    ],
+    [
+     35.14,
+     7.8
+    ],
+    [
+     9.94,
+     7.8
+    ],
+    [
+     14.14,
+     3.26
+    ]
+   ],
+   "h": 0.9,
+   "name": "Podium"
+  },
+  {
+   "id": "muur-buiten-1",
+   "type": "wall",
+   "points": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     45.0,
+     0.0
+    ],
+    [
+     45.0,
+     35.66
+    ]
+   ],
+   "thickness": 0.3
+  },
+  {
+   "id": "muur-buiten-2",
+   "type": "wall",
+   "points": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     58.97
+    ],
+    [
+     17.14,
+     58.97
+    ],
+    [
+     17.14,
+     78.6
+    ],
+    [
+     45.51,
+     78.6
+    ],
+    [
+     45.51,
+     40.97
+    ]
+   ],
+   "thickness": 0.3
+  },
+  {
+   "id": "muur-hal",
+   "type": "wall",
+   "points": [
+    [
+     0.0,
+     35.66
+    ],
+    [
+     39.17,
+     35.66
+    ]
+   ],
+   "thickness": 0.2
+  },
+  {
+   "id": "deur-hal-1",
+   "type": "door",
+   "x": 9.43,
+   "y": 35.66,
+   "w": 1.89,
+   "rot": 0
+  },
+  {
+   "id": "deur-hal-2",
+   "type": "door",
+   "x": 20.74,
+   "y": 35.66,
+   "w": 1.89,
+   "rot": 0
+  },
+  {
+   "id": "deur-hal-3",
+   "type": "door",
+   "x": 24.43,
+   "y": 35.66,
+   "w": 1.89,
+   "rot": 0
+  },
+  {
+   "id": "deur-hal-4",
+   "type": "door",
+   "x": 35.66,
+   "y": 35.66,
+   "w": 1.89,
+   "rot": 0
+  },
+  {
+   "id": "nooduitgang-west",
+   "type": "door",
+   "x": 0.0,
+   "y": 22.11,
+   "w": 1.54,
+   "rot": 90
+  },
+  {
+   "id": "nooduitgang-oost",
+   "type": "door",
+   "x": 45.0,
+   "y": 22.11,
+   "w": 1.54,
+   "rot": 90
+  },
+  {
+   "id": "foyer",
+   "type": "room",
+   "x": 36.26,
+   "y": 47.44,
+   "w": 18.51,
+   "d": 15.34,
+   "rot": 0,
+   "kind": "ruimte",
+   "name": "Foyer",
+   "walls": true
+  },
+  {
+   "id": "deur-foyer",
+   "type": "door",
+   "x": 33.86,
+   "y": 39.77,
+   "w": 8.23,
+   "rot": 0
+  },
+  {
+   "id": "ingang-deur",
+   "type": "door",
+   "x": 45.51,
+   "y": 44.83,
+   "w": 4.71,
+   "rot": 90
+  },
+  {
+   "id": "balie-ruimte",
+   "type": "room",
+   "x": 42.34,
+   "y": 38.4,
+   "w": 6.34,
+   "d": 5.14,
+   "rot": 0,
+   "kind": "ruimte",
+   "walls": false,
+   "color": "#f1e3c8"
+  },
+  {
+   "id": "balie",
+   "type": "block",
+   "x": 42.17,
+   "y": 38.06,
+   "w": 4.29,
+   "d": 1.03,
+   "rot": 0,
+   "kind": "balie",
+   "h": 1.1,
+   "name": "Balie",
+   "text": "Hier meld je je aan en kun je terecht met al je vragen."
+  },
+  {
+   "id": "trap",
+   "type": "block",
+   "x": 33.26,
+   "y": 45.04,
+   "w": 6.0,
+   "d": 3.0,
+   "rot": 0,
+   "kind": "trap",
+   "h": 0.8,
+   "name": "Trap"
+  },
+  {
+   "id": "lift",
+   "type": "block",
+   "x": 43.2,
+   "y": 52.54,
+   "w": 3.6,
+   "d": 3.77,
+   "rot": 0,
+   "kind": "lift",
+   "h": 2.6,
+   "name": "Lift"
+  },
+  {
+   "id": "toiletten",
+   "type": "room",
+   "x": 33.86,
+   "y": 58.16,
+   "w": 9.77,
+   "d": 6.09,
+   "rot": 0,
+   "kind": "toilet",
+   "name": "Toiletten",
+   "walls": true
+  },
+  {
+   "id": "deur-toiletten",
+   "type": "door",
+   "x": 33.86,
+   "y": 55.11,
+   "w": 2.06,
+   "rot": 0
+  },
+  {
+   "id": "constantijn",
+   "type": "room",
+   "x": 22.46,
+   "y": 69.9,
+   "w": 10.63,
+   "d": 17.4,
+   "rot": 0,
+   "kind": "zaal",
+   "name": "Constantijn",
+   "programRoom": "constantijn",
+   "walls": true
+  },
+  {
+   "id": "deur-constantijn",
+   "type": "door",
+   "x": 22.46,
+   "y": 61.2,
+   "w": 1.37,
+   "rot": 0
+  },
+  {
+   "id": "de-taverne",
+   "type": "room",
+   "x": 33.26,
+   "y": 69.9,
+   "w": 10.97,
+   "d": 17.4,
+   "rot": 0,
+   "kind": "zaal",
+   "name": "De Taverne",
+   "programRoom": "de-taverne",
+   "walls": true
+  },
+  {
+   "id": "deur-taverne",
+   "type": "door",
+   "x": 28.46,
+   "y": 61.2,
+   "w": 1.03,
+   "rot": 0
+  },
+  {
+   "id": "parkeergarage",
+   "type": "room",
+   "x": 42.13,
+   "y": 66.86,
+   "w": 6.77,
+   "d": 23.49,
+   "rot": 0,
+   "kind": "parkeer",
+   "name": "Parkeergarage",
+   "walls": false,
+   "walkable": false,
+   "color": "#cfd3d6"
+  },
+  {
+   "id": "ingang",
+   "type": "facility",
+   "x": 44.83,
+   "y": 44.83,
+   "kind": "ingang",
+   "name": "Ingang"
+  },
+  {
+   "id": "garderobe",
+   "type": "facility",
+   "x": 40.03,
+   "y": 45.43,
+   "kind": "garderobe",
+   "name": "Garderobe"
+  },
+  {
+   "id": "koffie",
+   "type": "facility",
+   "x": 28.37,
+   "y": 43.71,
+   "kind": "koffie",
+   "name": "Koffie & thee"
+  },
+  {
+   "id": "trap-boven",
+   "type": "facility",
+   "x": 33.26,
+   "y": 47.83,
+   "kind": "trap",
+   "name": "Trap naar Kleine zaal & Forum",
+   "leadsTo": [
+    "forum",
+    "kleine-zaal"
+   ],
+   "text": "Neem de trap of lift naar de eerste verdieping."
+  },
+  {
+   "id": "wc",
+   "type": "facility",
+   "x": 33.86,
+   "y": 58.11,
+   "kind": "wc",
+   "name": "Toiletten",
+   "text": "Ook een invalidentoilet."
+  }
+ ]
 }

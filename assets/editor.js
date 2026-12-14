@@ -1,6 +1,8 @@
 // Editor for event data: fill in programme, partners and stand positions, then export JSON.
 import { esc, icon, fetchJSON, store, DRAFT_KEY, toMin, fmt, slugify } from './core.js';
-import { renderMapSVG, PanZoom, partnersAtStand, standsOfPartner } from './map.js';
+import { Plan } from './plan.js';
+
+const plan = () => new Plan(E, V);
 
 const $ = (s, r = document) => r.querySelector(s);
 const ICONS = ['workshop', 'camera', 'escape', 'hand', 'coffee', 'food', 'heart', 'star', 'info'];
@@ -55,7 +57,7 @@ function newEvent() {
   const id = `nieuw-festival-${Date.now().toString(36).slice(-4)}`;
   E = {
     ...structuredClone(base), id, name, date: '', sessions: [], partners: [],
-    stands: base.stands.map(s => ({ ...s })), // keep the stand layout as a starting point
+    layout: structuredClone(base.layout || []), // keep the floor plan as a starting point
   };
   index.push({ id, name, city: E.city, draftOnly: true });
   const sel = $('#ev-select');
@@ -147,7 +149,7 @@ function viewGeneral() {
       ${(E.activities || []).map((a, i) => `<tr data-i="${i}"><td><input name="name" value="${esc(a.name)}"></td>
         <td><select name="icon">${ICONS.map(n => `<option ${n === a.icon ? 'selected' : ''}>${n}</option>`).join('')}</select></td>
         <td><textarea name="text" rows="3">${esc(a.text)}</textarea></td>
-        <td>${a.x != null ? 'Ja' : `<button type="button" class="btn" data-place-act="${i}">Plaatsen</button>`}</td>
+        <td>${plan().activityElement(a.id) ? 'Ja' : `<a class="btn" href="bouwer.html?e=${encodeURIComponent(E.id)}">Plaatsen</a>`}</td>
         <td><button type="button" class="icon-btn" data-del aria-label="Verwijder">${icon('trash', { size: 16 })}</button></td></tr>`).join('')}
       </tbody></table>
       <button type="button" class="btn" data-add="activities">${icon('plus', { size: 16 })} Activiteit toevoegen</button>
@@ -207,10 +209,6 @@ function bindGeneral() {
       if (list === 'rooms') E.sessions = E.sessions.filter(s => s.room !== gone.id);
       if (list === 'rounds') E.sessions = E.sessions.filter(s => s.start !== gone.start);
       save(); render();
-    } else if (b.dataset.placeAct) {
-      const a = E.activities[+b.dataset.placeAct];
-      const [vx, vy, vw, vh] = V.viewBox; a.x = Math.round(vx + vw / 2); a.y = Math.round(vy + vh / 3);
-      selected = { kind: 'act', id: a.id }; tab = 'kaart'; save(); render();
     }
   };
 }
@@ -324,7 +322,7 @@ function viewPartners() {
         <td><input name="website" value="${esc(p.website || '')}" placeholder="https://"></td>
         <td><textarea name="description" rows="2">${esc(p.description || '')}</textarea></td>
         <td><input name="logo" value="${esc(p.logo || '')}" placeholder="assets/logos/…"></td>
-        <td class="c">${standsOfPartner(E, p).length ? icon('check', { size: 18, cls: 'ok' }) : `<span class="warn-txt" title="Geen stand met dit nummer op de plattegrond">${icon('warn', { size: 16 })}</span>`}</td>
+        <td class="c">${plan().standsOf(p).length ? icon('check', { size: 18, cls: 'ok' }) : `<span class="warn-txt" title="Geen stand met dit nummer op de plattegrond">${icon('warn', { size: 16 })}</span>`}</td>
         <td><button type="button" class="icon-btn" data-del aria-label="Verwijder">${icon('trash', { size: 16 })}</button></td></tr>`).join('')}</tbody>
     </table></div></section>`;
 }
@@ -373,129 +371,26 @@ function bindPartners() {
 
 // ---------------------------------------------------------------- plattegrond
 function viewMap() {
-  const s = selected?.kind === 'stand' ? E.stands.find(x => x.id === selected.id) : null;
-  const a = selected?.kind === 'act' ? E.activities.find(x => x.id === selected.id) : null;
-  const unplaced = E.partners.filter(p => !standsOfPartner(E, p).length);
-  const orphan = E.stands.filter(st => !partnersAtStand(E, st.label).length);
+  const P = plan();
+  const unplaced = E.partners.filter(p => !P.standsOf(p).length);
+  const orphan = P.stands.filter(st => !P.partnersAt(st).length);
   return `<div class="ed-split">
-    <section class="ed-card ed-grow ed-mapcard">
-      <div class="panel-head"><h2>Plattegrond</h2>
-        <div class="actions">
-          <button type="button" class="btn" data-add-stand="large">${icon('plus', { size: 16 })} Grote stand</button>
-          <button type="button" class="btn" data-add-stand="small">${icon('plus', { size: 16 })} Kleine stand</button>
-          <button type="button" class="btn" data-add-stand="point">${icon('plus', { size: 16 })} Tafel (letter)</button>
-        </div></div>
-      <p class="lede">Sleep stands en activiteiten naar hun plek. Sleep het hoekje rechtsonder om de maat te wijzigen. Scrollen of knijpen zoomt.</p>
-      <div class="ed-map" id="ed-map">${renderMapSVG(E, V, { editable: true })}</div>
+    <section class="ed-card ed-grow">
+      <h2>Plattegrond</h2>
+      <p class="lede">De plattegrond bouw en richt je in met de plattegrondbouwer: muren, zalen, stands, horeca,
+        voorzieningen en AI-elementen, te bekijken in 2D, isometrisch en 3D.</p>
+      <p><a class="btn primary" href="bouwer.html?e=${encodeURIComponent(E.id)}">${icon('map', { size: 18 })} Open de plattegrondbouwer</a></p>
+      <p class="muted">${P.stands.length} stands, ${E.layout?.length || 0} onderdelen voor dit festival, ${V.elements?.length || 0} vaste onderdelen van de locatie.</p>
     </section>
     <aside class="ed-card ed-side">
-      ${s ? `<h2>Stand ${esc(s.label)}</h2>
-        <form id="stand-form">
-          ${field('Nummer of letter', 'label', s.label, { hint: partnersAtStand(E, s.label).map(p => p.name).join(', ') || 'Nog geen standhouder met dit nummer.' })}
-          <label class="fld"><span>Soort</span><select name="kind">
-            ${[['large', 'Grote stand (roze)'], ['small', 'Kleine stand (groen)'], ['point', 'Tafel / letter (oranje)']].map(([k, l]) => `<option value="${k}" ${k === s.kind ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-          ${s.kind !== 'point' ? `<div class="fld-row">${field('Breedte', 'w', s.w, { type: 'number' })}${field('Hoogte', 'h', s.h, { type: 'number' })}</div>` : ''}
-          <div class="fld-row">${field('X', 'x', s.x, { type: 'number' })}${field('Y', 'y', s.y, { type: 'number' })}</div>
-        </form>
-        <div class="actions"><button type="button" class="btn" data-dup-stand>${icon('plus', { size: 16 })} Dupliceer</button>
-          <button type="button" class="btn" data-rotate>${icon('route', { size: 16 })} Draai</button>
-          <button type="button" class="btn danger" data-del-stand>${icon('trash', { size: 16 })} Verwijder</button></div>`
-      : a ? `<h2>${esc(a.name)}</h2><p class="muted">Sleep het icoon naar de juiste plek op de kaart.</p>
-          <div class="actions"><button type="button" class="btn danger" data-unplace-act>Van kaart halen</button></div>`
-      : `<h2>Selecteer een stand</h2><p class="muted">Klik op een stand om nummer en maat aan te passen.</p>`}
       <h3 class="sub">Standhouders zonder plek <small>(${unplaced.length})</small></h3>
       ${unplaced.length ? `<ul class="ed-mini">${unplaced.map(p => `<li><b>${esc(p.stand)}</b> ${esc(p.name)}</li>`).join('')}</ul>` : '<p class="muted">Iedereen staat op de kaart.</p>'}
       <h3 class="sub">Stands zonder standhouder <small>(${orphan.length})</small></h3>
-      ${orphan.length ? `<p class="ed-chips">${orphan.map(st => `<button type="button" class="chip" data-pick="${st.id}">${esc(st.label)}</button>`).join('')}</p>` : '<p class="muted">Geen.</p>'}
+      ${orphan.length ? `<p class="ed-chips">${orphan.map(st => `<span class="chip">${esc(st.label)}</span>`).join('')}</p>` : '<p class="muted">Geen.</p>'}
     </aside></div>`;
 }
 
-function bindMap() {
-  const svg = $('#ed-map svg');
-  const pz = new PanZoom(svg, {
-    dragFilter: e => !e.target.closest('[data-stand],[data-act]'),
-    maxScale: 8,
-  });
-  if (selected?.kind === 'stand') svg.querySelector(`[data-stand="${CSS.escape(selected.id)}"]`)?.classList.add('hl');
-  // dragging stands and activities
-  let drag = null;
-  svg.addEventListener('pointerdown', e => {
-    const g = e.target.closest('[data-stand],[data-act]');
-    if (!g) return;
-    e.stopPropagation();
-    const p = pz.toSvg(e.clientX, e.clientY);
-    const item = g.dataset.stand ? E.stands.find(x => x.id === g.dataset.stand) : E.activities.find(x => x.id === g.dataset.act);
-    drag = { g, item, start: p, orig: { ...item }, resize: e.target.classList.contains('resize'), moved: false, kind: g.dataset.stand ? 'stand' : 'act' };
-    svg.setPointerCapture(e.pointerId);
-  });
-  svg.addEventListener('pointermove', e => {
-    if (!drag) return;
-    const p = pz.toSvg(e.clientX, e.clientY);
-    const dx = Math.round(p.x - drag.start.x), dy = Math.round(p.y - drag.start.y);
-    if (Math.abs(dx) + Math.abs(dy) > 1) drag.moved = true;
-    if (drag.resize) { drag.item.w = Math.max(10, drag.orig.w + dx); drag.item.h = Math.max(10, drag.orig.h + dy); }
-    else { drag.item.x = drag.orig.x + dx; drag.item.y = drag.orig.y + dy; }
-    redrawItem(drag);
-  });
-  svg.addEventListener('pointerup', () => {
-    if (!drag) return;
-    const d = drag; drag = null;
-    selected = { kind: d.kind, id: d.item.id };
-    if (d.moved) save();
-    lastView = { ...pz.view };
-    render();
-  });
-  if (lastView) { pz.view = { ...lastView }; pz.apply(); }
-  svg.addEventListener('pointerup', () => { if (!drag) lastView = { ...pz.view }; });
-  svg.addEventListener('wheel', () => { lastView = { ...pz.view }; });
-
-  const main = $('#ed-main');
-  main.onclick = e => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    const s = selected?.kind === 'stand' ? E.stands.find(x => x.id === selected.id) : null;
-    const v = pz.view;
-    if (b.dataset.addStand) {
-      const kind = b.dataset.addStand;
-      const used = new Set(E.stands.map(x => x.label));
-      const label = kind === 'point' ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find(l => !used.has(l)) : String(Math.max(0, ...E.stands.map(x => +x.label || 0)) + 1);
-      const st = kind === 'point' ? { id: label, label, kind, x: Math.round(v.x + v.w / 2), y: Math.round(v.y + v.h / 2) }
-        : { id: uniqueId(label, E.stands), label, kind, x: Math.round(v.x + v.w / 2), y: Math.round(v.y + v.h / 2), w: kind === 'large' ? 58 : 29, h: 29 };
-      E.stands.push(st); selected = { kind: 'stand', id: st.id }; save(); render();
-    } else if (b.dataset.pick) { selected = { kind: 'stand', id: b.dataset.pick }; render(); }
-    else if (s && b.hasAttribute('data-del-stand')) { E.stands = E.stands.filter(x => x !== s); selected = null; save(); render(); }
-    else if (s && b.hasAttribute('data-dup-stand')) {
-      const c = { ...s, id: uniqueId(s.label, E.stands), x: s.x + (s.w || 20) + 2 };
-      E.stands.push(c); selected = { kind: 'stand', id: c.id }; save(); render();
-    } else if (s && b.hasAttribute('data-rotate') && s.kind !== 'point') { [s.w, s.h] = [s.h, s.w]; save(); render(); }
-    else if (b.hasAttribute('data-unplace-act')) { const a = E.activities.find(x => x.id === selected.id); delete a.x; delete a.y; selected = null; save(); render(); }
-  };
-  const form = $('#stand-form');
-  if (form) form.addEventListener('change', () => {
-    const s = E.stands.find(x => x.id === selected.id);
-    const fd = new FormData(form);
-    s.label = fd.get('label').trim() || s.label;
-    const kind = fd.get('kind');
-    if (kind !== s.kind) {
-      if (kind === 'point') { s.x = Math.round(s.x + (s.w || 0) / 2); s.y = Math.round(s.y + (s.h || 0) / 2); delete s.w; delete s.h; }
-      else if (s.kind === 'point') { s.w = 29; s.h = 29; s.x -= 14; s.y -= 14; }
-      s.kind = kind;
-    }
-    for (const k of ['w', 'h', 'x', 'y']) if (fd.has(k) && fd.get(k) !== '') s[k] = Math.round(+fd.get(k));
-    save(); render();
-  });
-}
-let lastView = null;
-
-function redrawItem(d) {
-  if (d.kind === 'act') { d.g.setAttribute('transform', `translate(${d.item.x} ${d.item.y})`); return; }
-  const s = d.item;
-  if (s.kind === 'point') { d.g.setAttribute('transform', `translate(${s.x} ${s.y})`); return; }
-  const [rect, text, , handle] = [d.g.querySelector('rect'), d.g.querySelector('text'), null, d.g.querySelector('.resize')];
-  rect.setAttribute('x', s.x); rect.setAttribute('y', s.y); rect.setAttribute('width', s.w); rect.setAttribute('height', s.h);
-  text.setAttribute('x', s.x + s.w / 2); text.setAttribute('y', s.y + s.h / 2 + 4);
-  handle.setAttribute('x', s.x + s.w - 7); handle.setAttribute('y', s.y + s.h - 7);
-}
+function bindMap() {}
 
 // ---------------------------------------------------------------- controle
 function issues() {
@@ -513,16 +408,16 @@ function issues() {
     if (a.room === b.room && toMin(a.start) < toMin(b.end) && toMin(b.start) < toMin(a.end))
       add('error', `Dubbele boeking in ${roomLabel(a.room)}: “${a.title}” en “${b.title}”.`, 'programma');
   }));
-  const seen = {};
+  const seen = {}, P = plan();
   for (const p of E.partners) {
     if (!p.stand) add('warn', `${p.name} heeft geen standnummer.`, 'partners');
-    else if (!standsOfPartner(E, p).length) add('warn', `Stand ${p.stand} (${p.name}) staat niet op de plattegrond.`, 'kaart');
+    else if (!P.standsOf(p).length) add('warn', `Stand ${p.stand} (${p.name}) staat niet op de plattegrond.`, 'kaart');
     if (p.stand) (seen[p.stand] ||= []).push(p.name);
   }
   for (const [st, names] of Object.entries(seen)) if (names.length > 1) add('info', `Stand ${st} wordt gedeeld door ${names.join(' en ')}.`, 'partners');
-  for (const s of E.stands) if (!partnersAtStand(E, s.label).length) add('warn', `Stand ${s.label} op de kaart heeft geen standhouder.`, 'kaart');
+  for (const s of P.stands) if (!P.partnersAt(s).length) add('warn', `Stand ${s.label} op de kaart heeft geen standhouder.`, 'kaart');
   const labels = {};
-  for (const s of E.stands) (labels[s.label] ||= 0), labels[s.label]++;
+  for (const s of P.stands) (labels[s.label] ||= 0), labels[s.label]++;
   for (const [l, n] of Object.entries(labels)) if (n > 1) add('info', `Nummer ${l} staat ${n}× op de kaart (bijv. een extra plein voor dezelfde standhouder).`, 'kaart');
   return out;
 }

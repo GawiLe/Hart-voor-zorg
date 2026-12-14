@@ -1,6 +1,7 @@
 // Interactive programme booklet for one event: schedule, floor plan, partners, personal plan.
 import { esc, icon, loadEvent, store, toMin, fmt } from './core.js';
-import { renderMapSVG, PanZoom, Router, partnersAtStand, standsOfPartner, standCenter, METERS_PER_UNIT } from './map.js';
+import { Plan, FACILITY_ICON, WALK_SPEED } from './plan.js';
+import { PlanView } from './scene3d.js';
 
 const params = new URLSearchParams(location.search);
 const EVENT_ID = params.get('e') || 'vv-veenendaal';
@@ -14,7 +15,7 @@ const TABS = [
   { id: 'info', label: 'Info', icon: 'info' },
 ];
 
-let E, V, router, pz;
+let E, V, P, view;
 const state = {
   tab: 'programma',
   mode: store.get('hvz:mode', matchMedia('(min-width: 700px)').matches ? 'blokken' : 'lijst'),
@@ -275,7 +276,7 @@ function viewMijn() {
 // ---------------------------------------------------------------- info
 function viewInfo() {
   const acts = (E.activities || []);
-  const facilities = V.pois.filter(p => !p.hidden);
+  const facilities = P.facilities();
   return `<div class="hero">
       <p class="eyebrow">Welkom Zorgheld!</p>
       <h2>${esc(E.name)} ${esc(E.city || '')}</h2>
@@ -288,10 +289,10 @@ function viewInfo() {
     <h3 class="sub">Wat is er te doen?</h3>
     <ul class="acts-list">${acts.map(a => `<li><span class="act-ico">${icon(a.icon, { size: 22 })}</span><div>
         <strong>${esc(a.name)}</strong><p>${esc(a.text)}</p>
-        ${a.x != null ? `<button type="button" class="link" data-act="${a.id}">${icon('pin', { size: 14 })} Toon op kaart</button>` : ''}
+        ${P.activityElement(a.id) ? `<button type="button" class="link" data-act="${a.id}">${icon('pin', { size: 14 })} Toon op kaart</button>` : ''}
       </div></li>`).join('')}</ul>
     <h3 class="sub">Praktisch</h3>
-    <ul class="facts">${facilities.map(p => `<li><button type="button" class="link" data-poi="${p.id}">${icon(p.icon, { size: 18 })} ${esc(p.name)}</button></li>`).join('')}
+    <ul class="facts">${facilities.map(p => `<li><button type="button" class="link" data-poi="${p.id}">${icon(FACILITY_ICON[p.kind] || 'info', { size: 18 })} ${esc(p.name)}</button></li>`).join('')}
       ${E.rooms.map(r => `<li><button type="button" class="link" data-room="${r.id}">${icon('pin', { size: 18 })} ${esc(r.name)} <small>· ${esc(r.location || '')}</small></button></li>`).join('')}
     </ul>
     <p class="outro">De beste zorg leveren we samen. <a href="https://www.hartvoorzorg.nl" target="_blank" rel="noopener">www.hartvoorzorg.nl</a></p>`;
@@ -338,143 +339,143 @@ function toggle(arr, id) {
   updateLive();
 }
 
-// ---------------------------------------------------------------- map
+// ---------------------------------------------------------------- map (2D / iso / 3D)
+const VIEWS = [['2d', '2D'], ['iso', 'Iso'], ['3d', '3D'], ['fly', 'Vlucht']];
+
 function setupMap() {
-  $('#map').innerHTML = renderMapSVG(E, V);
-  const svg = $('#map svg');
-  router = new Router(V, E);
-  pz = new PanZoom(svg, {
-    onTap: target => {
-      const g = target.closest('[data-stand],[data-act],[data-poi],[data-room]');
-      if (!g) return;
-      const d = g.dataset, tab = isWide() ? state.tab : 'kaart';
-      if (d.stand) {
-        const s = E.stands.find(x => x.id === d.stand);
-        const ps = partnersAtStand(E, s.label);
-        if (ps.length === 1) go(tab, `partner/${ps[0].id}`);
-        else if (ps.length > 1) go(tab, `stand/${s.id}`);
-      } else if (d.act) go(tab, `activiteit/${d.act}`);
-      else if (d.poi) go(tab, `plek/${d.poi}`);
-      else if (d.room) go(tab, `zaal/${d.room}`);
-    },
-  });
-  $('.map-ctrl [data-zoom="in"]').innerHTML = icon('plus');
-  $('.map-ctrl [data-zoom="out"]').innerHTML = icon('minus');
-  $('.map-ctrl [data-zoom="reset"]').innerHTML = icon('home');
-  $('.map-ctrl').onclick = e => {
-    const z = e.target.closest('[data-zoom]')?.dataset.zoom;
-    if (z === 'in') pz.zoomBy(1.5); else if (z === 'out') pz.zoomBy(1 / 1.5); else if (z === 'reset') pz.reset();
+  P = new Plan(E, V);
+  try {
+    view = new PlanView($('#map'), {
+      mode: store.get('hvz:view', 'iso'),
+      onPick: el => {
+        const d = P.describe(el);
+        if (d) go(isWide() ? state.tab : 'kaart', `${d.type}/${encodeURIComponent(d.id)}`);
+      },
+    });
+  } catch (err) {
+    $('#map').innerHTML = `<p class="map-fail">De kaart kan op dit toestel niet in 3D worden getoond. Gebruik de lijst met standhouders.</p>`;
+    view = null;
+    return;
+  }
+  const vs = $('#view-switch');
+  vs.innerHTML = VIEWS.map(([v, l]) => `<button type="button" data-view="${v}" aria-pressed="false">${v === 'fly' ? icon('route', { size: 15 }) : ''}${l}</button>`).join('');
+  view.onModeChange = m => {
+    for (const b of vs.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.view === m));
+    
   };
+  view.setPlan(P);
+  vs.onclick = e => {
+    const v = e.target.closest('[data-view]')?.dataset.view;
+    if (!v) return;
+    if (v === 'fly') { view.flying ? view.stopFlyover() : view.flyover(); return; }
+    store.set('hvz:view', v);
+    view.setMode(v);
+  };
+  const ctrl = $('.map-ctrl');
+  ctrl.querySelector('[data-zoom="in"]').innerHTML = icon('plus');
+  ctrl.querySelector('[data-zoom="out"]').innerHTML = icon('minus');
+  ctrl.querySelector('[data-zoom="rotate"]').innerHTML = icon('rotate');
+  ctrl.querySelector('[data-zoom="left"]').innerHTML = icon('rotate', { cls: 'flip' });
+  ctrl.querySelector('[data-zoom="reset"]').innerHTML = icon('home');
+  ctrl.onclick = e => {
+    const z = e.target.closest('[data-zoom]')?.dataset.zoom;
+    if (z === 'in') view.zoomBy(1.5);
+    else if (z === 'out') view.zoomBy(1 / 1.5);
+    else if (z === 'rotate') view.rotateBy(45);
+    else if (z === 'left') view.rotateBy(-45);
+    else if (z === 'reset') view.home();
+  };
+  view.onModeChange(view.mode);
+  if (!store.get('hvz:maptip')) {
+    const tip = document.createElement('div');
+    tip.className = 'map-tip';
+    tip.innerHTML = matchMedia('(pointer: coarse)').matches
+      ? '<b>Eén vinger</b>: schuiven<br><b>Twee vingers</b>: zoomen, draaien en kantelen'
+      : '<b>Slepen</b>: schuiven · <b>scrollen</b>: zoomen<br><b>Rechtermuisknop</b>: draaien en kantelen';
+    $('#mapwrap').append(tip);
+    const hide = () => { tip.classList.add('gone'); store.set('hvz:maptip', 1); setTimeout(() => tip.remove(), 500); };
+    $('#map').addEventListener('pointerdown', hide, { once: true });
+    setTimeout(hide, 6000);
+  }
   refreshMapMarks();
   setupMapSearch();
 }
 
 function refreshMapMarks() {
-  for (const g of document.querySelectorAll('#map [data-stand]')) {
-    const s = E.stands.find(x => x.id === g.dataset.stand);
-    const ps = partnersAtStand(E, s.label);
-    g.classList.toggle('want', ps.some(p => mine.stands.includes(p.id)));
-    g.classList.toggle('visited', ps.length > 0 && ps.every(p => mine.visited.includes(p.id)));
+  if (!view) return;
+  const want = [], visited = [];
+  for (const s of P.stands) {
+    const ps = P.partnersAt(s);
+    if (!ps.length) continue;
+    if (ps.every(p => mine.visited.includes(p.id))) visited.push(s.id);
+    else if (ps.some(p => mine.stands.includes(p.id))) want.push(s.id);
   }
+  view.setMarks({ want, visited });
 }
 
-function highlight(standIds = [], extra = []) {
-  for (const g of document.querySelectorAll('#map .hl')) g.classList.remove('hl');
-  for (const id of standIds) document.querySelector(`#map [data-stand="${CSS.escape(id)}"]`)?.classList.add('hl');
-  const layer = $('#map .marker-layer');
-  layer.innerHTML = extra.map(p => `<g class="pin" transform="translate(${p.x} ${p.y})"><circle r="16"/></g>`).join('');
-}
+function highlight(ids = [], points = []) { view?.highlight(ids, points); }
 
 function setupMapSearch() {
   const inp = $('#map-q'), ul = $('#map-suggest');
   const items = () => [
     ...E.partners.map(p => ({ kind: 'partner', id: p.id, label: p.name, meta: `Stand ${p.stand}` })),
     ...E.rooms.map(r => ({ kind: 'zaal', id: r.id, label: r.name, meta: 'Workshopzaal' })),
-    ...(E.activities || []).filter(a => a.x != null).map(a => ({ kind: 'activiteit', id: a.id, label: a.name, meta: 'Activiteit' })),
-    ...V.pois.filter(p => !p.hidden).map(p => ({ kind: 'plek', id: p.id, label: p.name, meta: 'Voorziening' })),
+    ...(E.activities || []).filter(a => P.activityElement(a.id)).map(a => ({ kind: 'activiteit', id: a.id, label: a.name, meta: 'Activiteit' })),
+    ...P.elements.filter(el => P.describe(el)?.type === 'plek').map(el => ({ kind: 'plek', id: el.id, label: P.label(el), meta: el.type === 'horeca' ? 'Eten & drinken' : 'Voorziening' })),
   ];
   inp.oninput = () => {
     const q = inp.value.trim().toLowerCase();
     if (!q) { ul.hidden = true; return; }
     const res = items().filter(i => i.label.toLowerCase().includes(q) || i.meta.toLowerCase() === `stand ${q}`).slice(0, 8);
-    ul.innerHTML = res.map(i => `<li><button type="button" data-k="${i.kind}" data-id="${i.id}">${esc(i.label)}<small>${esc(i.meta)}</small></button></li>`).join('') || '<li class="none">Niets gevonden</li>';
+    ul.innerHTML = res.map(i => `<li><button type="button" data-k="${i.kind}" data-id="${esc(i.id)}">${esc(i.label)}<small>${esc(i.meta)}</small></button></li>`).join('') || '<li class="none">Niets gevonden</li>';
     ul.hidden = false;
   };
   ul.onclick = e => {
     const b = e.target.closest('button');
     if (!b) return;
     ul.hidden = true; inp.value = '';
-    go(isWide() ? state.tab : 'kaart', `${b.dataset.k}/${b.dataset.id}`);
+    go(isWide() ? state.tab : 'kaart', `${b.dataset.k}/${encodeURIComponent(b.dataset.id)}`);
   };
   inp.onkeydown = e => { if (e.key === 'Enter') ul.querySelector('button')?.click(); if (e.key === 'Escape') { ul.hidden = true; } };
 }
 
-function showOnMap(points, standIds = []) {
-  if (!isWide() && state.tab !== 'kaart') return;
-  highlight(standIds, standIds.length ? [] : points);
-  if (points.length) pz.focus(points);
+function showOnMap(points, ids = []) {
+  if (!view || (!isWide() && state.tab !== 'kaart')) return;
+  highlight(ids, ids.length ? [] : points);
+  if (points.length) setTimeout(() => view.focus(points), 30);
 }
 
 function showMineOnMap() {
-  const ids = E.stands.filter(s => partnersAtStand(E, s.label).some(p => mine.stands.includes(p.id))).map(s => s.id);
+  const stands = P.stands.filter(s => P.partnersAt(s).some(p => mine.stands.includes(p.id)));
   if (!isWide()) go('kaart');
-  setTimeout(() => { highlight(ids); pz.focus(E.stands.filter(s => ids.includes(s.id)).map(standCenter)); }, 50);
+  setTimeout(() => { highlight(stands.map(s => s.id)); view?.focus(stands.map(s => ({ x: s.x, y: s.y }))); }, 80);
 }
 
-// Location of a destination: { point, standIds, label, note }
-function placeOf(type, id) {
-  if (type === 'partner') {
-    const p = partnerById(id); const ss = p ? standsOfPartner(E, p) : [];
-    return ss.length ? { point: standCenter(ss[0]), points: ss.map(standCenter), standIds: ss.map(s => s.id), label: `${p.name} (stand ${p.stand})` } : null;
-  }
-  if (type === 'stand') {
-    const s = E.stands.find(x => x.id === id);
-    return s ? { point: standCenter(s), points: [standCenter(s)], standIds: [s.id], label: `Stand ${s.label}` } : null;
-  }
-  if (type === 'activiteit') {
-    const a = E.activities.find(x => x.id === id);
-    return a?.x != null ? { point: { x: a.x, y: a.y }, points: [{ x: a.x, y: a.y }], standIds: [], label: a.name } : null;
-  }
-  if (type === 'plek') {
-    const p = V.pois.find(x => x.id === id);
-    return p ? { point: { x: p.x, y: p.y }, points: [{ x: p.x, y: p.y }], standIds: [], label: p.name } : null;
-  }
-  if (type === 'zaal') {
-    const r = V.rooms[id];
-    if (!r) return null;
-    if (r.poi) { const p = V.pois.find(x => x.id === r.poi); return { point: p, points: [p], standIds: [], label: roomName(id), note: r.note }; }
-    return { point: { x: r.x, y: r.y }, points: [{ x: r.x, y: r.y }], standIds: [], label: roomName(id) };
-  }
-  return null;
-}
+const placeOf = (type, id) => P.placeOf(type, id);
 
 function fromOptions() {
-  const pois = V.pois.map(p => `<option value="plek:${p.id}" ${state.from === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
-  const stands = E.partners.filter(p => standsOfPartner(E, p).length).sort((a, b) => a.name.localeCompare(b.name))
-    .map(p => `<option value="partner:${p.id}" ${state.from === p.id ? 'selected' : ''}>Stand ${esc(p.stand)} · ${esc(p.name)}</option>`).join('');
-  return `<optgroup label="Plekken">${pois}</optgroup><optgroup label="Bij een stand">${stands}</optgroup>`;
+  const places = P.facilities().map(p => `<option value="plek:${p.id}" ${state.from === p.id || state.from === `plek:${p.id}` ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+  const stands = E.partners.filter(p => P.standsOf(p).length).sort((a, b) => a.name.localeCompare(b.name))
+    .map(p => `<option value="partner:${p.id}" ${state.from === `partner:${p.id}` ? 'selected' : ''}>Stand ${esc(p.stand)} · ${esc(p.name)}</option>`).join('');
+  return `<optgroup label="Plekken">${places}</optgroup><optgroup label="Bij een stand">${stands}</optgroup>`;
 }
 
 function showRoute(type, id) {
   const dest = placeOf(type, id);
-  if (!dest) return;
+  if (!dest || !view) return;
   const [ft, fid] = state.from.includes(':') ? state.from.split(':') : ['plek', state.from];
-  const src = placeOf(ft, fid) || placeOf('plek', 'ingang');
-  const r = router.route(src.point, dest.point);
+  const src = placeOf(ft, fid) || placeOf('plek', 'ingang') || placeOf('plek', P.facilities()[0]?.id);
+  if (!src) return;
+  const r = P.router.route(src.point, dest.point);
   if (!isWide()) go('kaart');
   setTimeout(() => {
-    const layer = $('#map .route-layer');
-    if (!r) { layer.innerHTML = ''; return; }
-    const pts = r.points.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-    layer.innerHTML = `<polyline class="route-casing" points="${pts}"/><polyline class="route-line" points="${pts}"/>
-      <g class="route-start" transform="translate(${src.point.x} ${src.point.y})"><circle r="8"/></g>
-      <g class="route-end" transform="translate(${dest.point.x} ${dest.point.y})"><circle r="9"/></g>`;
-    highlight(dest.standIds);
-    pz.focus(r.points);
-    const meters = Math.round(r.length * METERS_PER_UNIT / 5) * 5;
+    view.setRoute(r?.points);
+    highlight(dest.ids);
+    view.focus(r ? r.points : dest.points, { maxZoom: 2.6 });
+    const meters = r ? Math.max(5, Math.round(r.length / 5) * 5) : null;
     const bar = $('#route-bar');
     bar.innerHTML = `<div class="rb-main">${icon('route', { size: 20 })}<div><strong>Naar ${esc(dest.label)}</strong>
-        <span>± ${Math.max(meters, 5)} m · ${Math.max(1, Math.round(meters / 70))} min lopen${dest.note ? ` · ${esc(dest.note)}` : ''}</span></div>
+        <span>${meters ? `± ${meters} m · ${Math.max(1, Math.round(meters / WALK_SPEED))} min lopen` : 'Geen looproute gevonden'}${dest.note ? ` · ${esc(dest.note)}` : ''}</span></div>
         <button type="button" class="icon-btn" data-close-route aria-label="Route sluiten">${icon('x', { size: 18 })}</button></div>
       <label class="rb-from">Vanaf <select id="route-from">${fromOptions()}</select></label>`;
     bar.hidden = false;
@@ -482,11 +483,11 @@ function showRoute(type, id) {
     $('#route-from').onchange = e => { state.from = e.target.value; showRoute(type, id); };
     bar.querySelector('[data-close-route]').onclick = clearRoute;
     if (!isWide()) closeSheet({ keepHash: true });
-  }, 60);
+  }, 80);
 }
 
 function clearRoute() {
-  $('#map .route-layer').innerHTML = '';
+  view?.setRoute(null);
   $('#route-bar').hidden = true;
   state.route = null;
   highlight();
@@ -525,7 +526,7 @@ function openDetail(type, id, { silent = false } = {}) {
   requestAnimationFrame(() => sh.classList.add('open'));
   if (silent) return;
   const place = placeOf(type, id) || (type === 'sessie' ? placeOf('zaal', E.sessions.find(s => s.id === id)?.room) : null);
-  if (place && (isWide() || state.tab === 'kaart')) showOnMap(place.points, place.standIds);
+  if (place && (isWide() || state.tab === 'kaart')) showOnMap(place.points, place.ids);
 }
 
 function closeSheet({ keepHash = false } = {}) {
@@ -568,7 +569,7 @@ function detailHTML(type, id) {
     if (!p) return '';
     const ws = E.sessions.filter(s => s.partner === p.id);
     const want = mine.stands.includes(p.id), seen = mine.visited.includes(p.id);
-    const nStands = standsOfPartner(E, p).length;
+    const nStands = P.standsOf(p).length;
     return `<p class="eyebrow">Stand ${esc(p.stand)}${nStands > 1 ? ` · ${nStands} plekken op de beursvloer` : ''}${p.main ? ' · Hoofdpartner' : ''}</p>
       <h2 id="sheet-title">${p.logo ? `<img class="logo" src="${esc(p.logo)}" alt="">` : ''}${esc(p.name)}</h2>
       ${p.description ? `<p class="prose">${esc(p.description)}</p>` : ''}
@@ -579,9 +580,9 @@ function detailHTML(type, id) {
       ${ws.length ? `<h3 class="sub">Workshops van ${esc(p.name)}</h3><ul class="mini">${ws.map(s => `<li><button type="button" data-session="${s.id}"><strong>${esc(s.title)}</strong><small>${fmt(s.start)} · ${esc(roomName(s.room))}</small></button></li>`).join('')}</ul>` : ''}`;
   }
   if (type === 'stand') {
-    const s = E.stands.find(x => x.id === id);
+    const s = P.byId.get(id);
     if (!s) return '';
-    const ps = partnersAtStand(E, s.label);
+    const ps = P.partnersAt(s);
     return `<p class="eyebrow">Stand ${esc(s.label)}</p><h2 id="sheet-title">${ps.length ? 'Op deze stand' : 'Stand ' + esc(s.label)}</h2>
       <ul class="mini">${ps.map(p => `<li><button type="button" data-partner="${p.id}"><strong>${esc(p.name)}</strong></button></li>`).join('')}</ul>${actions('stand', s.id)}`;
   }
@@ -589,7 +590,11 @@ function detailHTML(type, id) {
     const r = E.rooms.find(x => x.id === id);
     if (!r) return '';
     const ss = E.sessions.filter(s => s.room === id).sort((a, b) => toMin(a.start) - toMin(b.start));
+    const n = nowMinutes(), cur = n == null ? null : ss.find(s => n >= toMin(s.start) && n < toMin(s.end)) || ss.find(s => toMin(s.start) > n);
+    const via = P.placeOf('zaal', id);
     return `<p class="eyebrow">Workshopzaal${r.location ? ' · ' + esc(r.location) : ''}</p><h2 id="sheet-title">${esc(r.name)}</h2>
+      ${cur ? `<p class="now-in-room"><strong>${n >= toMin(cur.start) ? 'Nu' : 'Straks ' + fmt(cur.start)}:</strong> <button type="button" class="link" data-session="${cur.id}">${esc(cur.title)}</button></p>` : ''}
+      ${via?.note ? `<p class="muted">${icon('stairs', { size: 14 })} ${esc(via.note)}</p>` : ''}
       ${actions('zaal', id)}
       <h3 class="sub">Programma in deze zaal</h3>
       <ul class="mini">${ss.map(s => `<li class="${sessionStatus(s)}"><button type="button" data-session="${s.id}"><strong>${esc(s.title)}</strong><small>${fmt(s.start)} – ${fmt(s.end)}</small></button></li>`).join('')}</ul>`;
@@ -600,9 +605,14 @@ function detailHTML(type, id) {
     return `<p class="eyebrow">Activiteit</p><h2 id="sheet-title">${esc(a.name)}</h2><p class="prose">${esc(a.text)}</p>${actions('activiteit', id)}`;
   }
   if (type === 'plek') {
-    const p = V.pois.find(x => x.id === id);
+    const p = P.byId.get(id);
     if (!p) return '';
-    return `<p class="eyebrow">Voorziening</p><h2 id="sheet-title">${esc(p.name)}</h2>${actions('plek', id)}`;
+    const kinds = { facility: 'Voorziening', horeca: 'Eten & drinken', block: 'Op de beursvloer', room: 'Ruimte', custom: 'Op de beursvloer' };
+    const rooms = (p.leadsTo || []).map(r => E.rooms.find(x => x.id === r)).filter(Boolean);
+    return `<p class="eyebrow">${kinds[p.type] || 'Plek'}</p><h2 id="sheet-title">${esc(P.label(p))}</h2>
+      ${p.text ? `<p class="prose">${esc(p.text)}</p>` : ''}
+      ${rooms.length ? `<h3 class="sub">Hier naartoe voor</h3><ul class="mini">${rooms.map(r => `<li><button type="button" data-room="${r.id}"><strong>${esc(r.name)}</strong><small>${esc(r.location || '')}</small></button></li>`).join('')}</ul>` : ''}
+      ${actions('plek', id)}`;
   }
   return '';
 }
